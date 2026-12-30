@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: museo-puzzle-backend
+    runtime: node
+    rootDir: backend
+    plan: starter
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: MAX_UPLOAD_MB
+        value: "8"
