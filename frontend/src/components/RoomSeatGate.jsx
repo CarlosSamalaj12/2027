@@ -36,10 +36,13 @@ export function RoomSeatGate({
   const canTryNow = spotAvailableNow;
 
   return (
-    <main className="museum-gallery-stage relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-6">
+    <main
+      className="museum-gallery-stage relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto overscroll-y-contain touch-pan-y px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-6"
+      style={{ WebkitOverflowScrolling: 'touch' }}
+    >
       <div className="gallery-rail" aria-hidden="true" />
 
-      <section className="glass-panel relative z-10 w-full max-w-md rounded-[26px] border-gold-400/35 p-6 text-center sm:p-8 animate-card-enter">
+      <section className="glass-panel relative z-10 my-auto w-full max-w-md rounded-[26px] border-gold-400/35 p-6 text-center sm:p-8 animate-card-enter">
         <div
           className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full border ${
             isRejoin || canTryNow

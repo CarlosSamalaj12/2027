@@ -443,7 +443,7 @@ a {
 /* ---------- Cartas 3D del juego de Memoria (Terciopelo Azul Real & Oro Champaña) ---------- */
 .memory-card {
   perspective: 950px;
-  touch-action: manipulation;
+  touch-action: pan-y;
 }
 
 .memory-card-inner {

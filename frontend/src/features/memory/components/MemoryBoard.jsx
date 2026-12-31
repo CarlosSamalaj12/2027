@@ -328,9 +328,16 @@ export function MemoryBoard({
         ) : null}
       </div>
 
-      {/* Cuadrícula de cartas 3D dentro de la galería */}
-      <div className="thin-scrollbar relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-3 pb-4 pt-1 sm:px-5">
-        <div className={`relative w-full ${gridColsClass === 'grid-cols-4 sm:grid-cols-6 max-w-[780px]' ? 'max-w-[780px]' : 'max-w-[540px]'}`}>
+      {/* Cuadrícula de cartas 3D dentro de la galería (scroll táctil fluido en iOS/Android sin recortar la fila superior) */}
+      <div
+        className="thin-scrollbar relative z-10 flex min-h-0 flex-1 items-start justify-center overflow-y-auto overscroll-y-contain touch-pan-y px-3 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-5"
+        style={{ WebkitOverflowScrolling: 'touch' }}
+      >
+        <div
+          className={`relative my-auto w-full ${
+            cols === 6 ? 'max-w-[780px]' : 'max-w-[540px]'
+          }`}
+        >
           {matchBurst ? (
             <FloatingCallout
               key={matchBurst.id}
@@ -344,7 +351,7 @@ export function MemoryBoard({
           <div
             role="grid"
             aria-label={`Tablero de memoria con ${deck.length} cartas`}
-            className={`grid w-full gap-2 sm:gap-3 ${gridColsClass}`}
+            className={`grid w-full gap-1.5 sm:gap-3 ${gridColsClass}`}
           >
             {deck.map((card, idx) => {
               const isMatched = matchedSet.has(card.pairId);

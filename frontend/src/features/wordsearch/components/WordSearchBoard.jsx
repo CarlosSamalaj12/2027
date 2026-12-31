@@ -460,7 +460,10 @@ export function WordSearchBoard({
       </div>
 
       {/* Área principal: Tablero + Lista de palabras */}
-      <div className="thin-scrollbar relative z-10 mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col items-center gap-3 overflow-y-auto px-3 pb-4 pt-1 sm:px-5 lg:flex-row lg:items-start lg:justify-center lg:gap-6">
+      <div
+        className="thin-scrollbar relative z-10 mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col items-center gap-3 overflow-y-auto overscroll-y-contain touch-pan-y px-3 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-1 sm:px-5 lg:flex-row lg:items-start lg:justify-center lg:gap-6"
+        style={{ WebkitOverflowScrolling: 'touch' }}
+      >
         {/* Cuadrícula enmarcada */}
         <div
           className={`gold-frame relative w-full max-w-[min(94vw,540px)] shrink-0 ${missShake ? 'board-miss-shake' : ''}`}

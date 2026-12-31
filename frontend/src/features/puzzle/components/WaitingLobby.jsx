@@ -19,10 +19,13 @@ export function WaitingLobby({
   const safeUsed = Math.max(0, Number(seatsUsed) || 0);
 
   return (
-    <main className="museum-gallery-stage relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-6">
+    <main
+      className="museum-gallery-stage relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto overscroll-y-contain touch-pan-y px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-6"
+      style={{ WebkitOverflowScrolling: 'touch' }}
+    >
       <div className="gallery-rail" aria-hidden="true" />
 
-      <section className="glass-panel relative z-10 w-full max-w-md rounded-[26px] border-gold-400/30 p-6 text-center sm:p-8">
+      <section className="glass-panel relative z-10 my-auto w-full max-w-md rounded-[26px] border-gold-400/30 p-6 text-center sm:p-8">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-gold-400/45 bg-gold-500/12 text-gold-200 shadow-[0_0_32px_rgba(226,190,118,0.22)]">
           <Clock size={28} className="animate-pulse" aria-hidden="true" />
         </div>
