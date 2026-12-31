@@ -285,7 +285,7 @@ export function MemoryControlPanel({
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-cream-400">Conectados</p>
               <Wifi size={15} className="text-success" aria-hidden="true" />
             </div>
-            <p className="mt-2 font-display text-[2rem] font-semibold leading-none text-cream-50">
+            <p className="mt-2 font-sans text-[1.85rem] font-extrabold leading-none text-cream-50 tabular-nums">
               {onlinePlayers}
             </p>
           </div>
@@ -294,7 +294,7 @@ export function MemoryControlPanel({
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-cream-400">Parejas meta</p>
               <Brain size={15} className="text-gold-300" aria-hidden="true" />
             </div>
-            <p className="mt-2 font-display text-[2rem] font-semibold leading-none text-cream-50">
+            <p className="mt-2 font-sans text-[1.85rem] font-extrabold leading-none text-cream-50 tabular-nums">
               {game.totalPairs}
             </p>
           </div>
@@ -303,7 +303,7 @@ export function MemoryControlPanel({
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-cream-400">Finalistas</p>
               <Medal size={15} className="text-gold-400" aria-hidden="true" />
             </div>
-            <p className="mt-2 font-display text-[2rem] font-semibold leading-none text-cream-50">
+            <p className="mt-2 font-sans text-[1.85rem] font-extrabold leading-none text-cream-50 tabular-nums">
               {stats?.finishedPlayers ?? 0}
             </p>
           </div>

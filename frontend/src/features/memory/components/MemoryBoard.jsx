@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Award, Flame, RotateCcw, Timer, Volume2, VolumeX } from 'lucide-react';
 import { assetUrl } from '../../../services/api.js';
+import { FloatingCallout, SparkleBurst } from '../../../components/GameEffects.jsx';
 import {
   MEMORY_DIFFICULTIES,
   buildMemoryDeck,
@@ -53,15 +54,19 @@ export function MemoryBoard({
   const [completed, setCompleted] = useState(false);
   const [muted, setMuted] = useState(false);
   const [bestRecord, setBestRecord] = useState(() => getBestRecord(difficulty));
+  const [matchBurst, setMatchBurst] = useState(null);
+  const [victoryWave, setVictoryWave] = useState(false);
 
   const baseElapsedRef = useRef(serverElapsedMs);
   const comparingRef = useRef(false);
   const mismatchTimerRef = useRef(0);
+  const burstTimerRef = useRef(0);
   const completedFiredRef = useRef(false);
 
   // Reiniciar estado local cuando cambia la ronda, semilla o dificultad.
   useEffect(() => {
     window.clearTimeout(mismatchTimerRef.current);
+    window.clearTimeout(burstTimerRef.current);
     comparingRef.current = false;
     completedFiredRef.current = false;
     const initialElapsed = Math.max(0, Number(serverElapsedMs) || 0);
@@ -71,6 +76,8 @@ export function MemoryBoard({
     setLocalMatched(serverMatchedPairs);
     setMoves(serverMoves);
     setStreak(0);
+    setMatchBurst(null);
+    setVictoryWave(false);
     setStartedAt(null);
     setElapsedMs(initialElapsed);
     setCompleted(serverMatchedPairs.length >= totalPairs);
@@ -97,7 +104,13 @@ export function MemoryBoard({
     if (serverMatchedPairs.length >= totalPairs) setCompleted(true);
   }, [serverMatchedPairs, totalPairs]);
 
-  useEffect(() => () => window.clearTimeout(mismatchTimerRef.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(mismatchTimerRef.current);
+      window.clearTimeout(burstTimerRef.current);
+    },
+    [],
+  );
 
   // Temporizador activo desde el primer clic hasta completar todas las parejas o bloquearse.
   useEffect(() => {
@@ -142,14 +155,30 @@ export function MemoryBoard({
 
         if (firstCard.pairId === card.pairId) {
           const nextMatched = [...new Set([...localMatched, card.pairId])].sort((a, b) => a - b);
+          const nextStreak = streak + 1;
           setLocalMatched(nextMatched);
-          setStreak((prev) => prev + 1);
+          setStreak(nextStreak);
           setFlippedKeys([]);
           comparingRef.current = false;
 
           const didComplete = nextMatched.length >= totalPairs;
+          const burstId = Date.now();
+          setMatchBurst({
+            id: burstId,
+            keys: [firstCard.cardKey, card.cardKey],
+            callout: didComplete
+              ? '¡Tablero completo!'
+              : nextStreak >= 2
+                ? `¡Racha ×${nextStreak}!`
+                : '¡Pareja!',
+            highlight: didComplete || nextStreak >= 2,
+          });
+          window.clearTimeout(burstTimerRef.current);
+          burstTimerRef.current = window.setTimeout(() => setMatchBurst(null), 950);
+
           if (didComplete) {
             setCompleted(true);
+            setVictoryWave(true);
             playWinSound(muted);
             const saved = saveBestRecord(difficulty, { moves: nextMoves, elapsedMs: currentElapsed });
             setBestRecord(saved.record);
@@ -194,6 +223,7 @@ export function MemoryBoard({
       onComplete,
       onMove,
       startedAt,
+      streak,
       totalPairs,
     ],
   );
@@ -214,13 +244,13 @@ export function MemoryBoard({
           <div className="flex flex-wrap items-center gap-3 sm:gap-5">
             <div>
               <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-cream-400">Parejas</p>
-              <p className="font-display text-xl font-semibold leading-none text-gold-200 tabular-nums sm:text-2xl">
+              <p className="font-sans text-lg font-extrabold leading-none text-gold-200 tabular-nums sm:text-xl">
                 {localMatched.length}/{totalPairs}
               </p>
             </div>
             <div>
               <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-cream-400">Movimientos</p>
-              <p className="font-display text-xl font-semibold leading-none text-cream-50 tabular-nums sm:text-2xl">
+              <p className="font-sans text-lg font-extrabold leading-none text-cream-50 tabular-nums sm:text-xl">
                 {moves}
               </p>
             </div>
@@ -228,7 +258,7 @@ export function MemoryBoard({
               <Timer size={14} className="text-gold-400" aria-hidden="true" />
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-cream-400">Tiempo</p>
-                <p className="font-display text-xl font-semibold leading-none text-cream-50 tabular-nums sm:text-2xl">
+                <p className="font-sans text-lg font-extrabold leading-none text-cream-50 tabular-nums sm:text-xl">
                   {formatTimer(elapsedMs)}
                 </p>
               </div>
@@ -300,33 +330,49 @@ export function MemoryBoard({
 
       {/* Cuadrícula de cartas 3D dentro de la galería */}
       <div className="thin-scrollbar relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-3 pb-4 pt-1 sm:px-5">
-        <div
-          role="grid"
-          aria-label={`Tablero de memoria con ${deck.length} cartas`}
-          className={`grid w-full gap-2 sm:gap-3 ${gridColsClass}`}
-        >
-          {deck.map((card, idx) => {
-            const isMatched = matchedSet.has(card.pairId);
-            const isFlipped = isMatched || flippedKeys.includes(card.cardKey);
-            const isMismatch = mismatchKeys.includes(card.cardKey);
+        <div className={`relative w-full ${gridColsClass === 'grid-cols-4 sm:grid-cols-6 max-w-[780px]' ? 'max-w-[780px]' : 'max-w-[540px]'}`}>
+          {matchBurst ? (
+            <FloatingCallout
+              key={matchBurst.id}
+              text={matchBurst.callout}
+              xPct={50}
+              yPct={14}
+              highlight={matchBurst.highlight}
+            />
+          ) : null}
 
-            return (
-              <button
-                key={card.cardKey}
-                type="button"
-                disabled={locked || isMatched}
-                aria-pressed={isFlipped}
-                aria-label={
-                  isFlipped
-                    ? `Carta ${idx + 1}: ${card.relic.name}${isMatched ? ' (pareja encontrada)' : ''}`
-                    : `Carta ${idx + 1} boca abajo. Pulsa Enter o Espacio para voltear.`
-                }
-                onClick={() => handleCardSelect(card)}
-                className={`memory-card aspect-[3/4] w-full cursor-pointer bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-300 disabled:cursor-default ${
-                  isFlipped ? 'is-flipped' : ''
-                } ${isMatched ? 'is-matched' : ''} ${isMismatch ? 'is-mismatch' : ''}`}
-              >
-                <span className="memory-card-inner block">
+          <div
+            role="grid"
+            aria-label={`Tablero de memoria con ${deck.length} cartas`}
+            className={`grid w-full gap-2 sm:gap-3 ${gridColsClass}`}
+          >
+            {deck.map((card, idx) => {
+              const isMatched = matchedSet.has(card.pairId);
+              const isFlipped = isMatched || flippedKeys.includes(card.cardKey);
+              const isMismatch = mismatchKeys.includes(card.cardKey);
+              const hasSparkle = Boolean(matchBurst?.keys?.includes(card.cardKey));
+
+              return (
+                <button
+                  key={card.cardKey}
+                  type="button"
+                  disabled={locked || isMatched}
+                  aria-pressed={isFlipped}
+                  aria-label={
+                    isFlipped
+                      ? `Carta ${idx + 1}: ${card.relic.name}${isMatched ? ' (pareja encontrada)' : ''}`
+                      : `Carta ${idx + 1} boca abajo. Pulsa Enter o Espacio para voltear.`
+                  }
+                  onClick={() => handleCardSelect(card)}
+                  style={victoryWave ? { '--wave-delay': `${idx * 42}ms` } : undefined}
+                  className={`memory-card relative aspect-[3/4] w-full cursor-pointer bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-300 disabled:cursor-default ${
+                    isFlipped ? 'is-flipped' : ''
+                  } ${isMatched ? 'is-matched' : ''} ${isMismatch ? 'is-mismatch' : ''} ${
+                    victoryWave ? 'is-victory-wave' : ''
+                  }`}
+                >
+                  {hasSparkle ? <SparkleBurst key={matchBurst.id} xPct={50} yPct={50} compact /> : null}
+                  <span className="memory-card-inner block">
                   {/* Dorso elegante de museo */}
                   <span className="memory-card-face memory-card-back flex flex-col items-center justify-center p-2">
                     <span className="flex h-8 w-8 items-center justify-center rounded-full border border-gold-400/45 bg-gold-500/10 text-gold-300/85 sm:h-10 sm:w-10">
@@ -376,6 +422,7 @@ export function MemoryBoard({
               </button>
             );
           })}
+          </div>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Lightbulb, RotateCcw, Timer, Volume2, VolumeX } from 'lucide-react';
+import { Check, Flame, Lightbulb, RotateCcw, Timer, Volume2, VolumeX } from 'lucide-react';
+import { FloatingCallout, SparkleBurst } from '../../../components/GameEffects.jsx';
 import {
   HIGHLIGHT_COLORS,
   WORDSEARCH_SIZES,
@@ -12,6 +13,7 @@ import {
   playFlipSound,
   playMatchSound,
   playMismatchSound,
+  playSelectSound,
   playWinSound,
 } from '../../memory/utils/memoryAudio.js';
 
@@ -55,6 +57,8 @@ export function WordSearchBoard({
   const [elapsedMs, setElapsedMs] = useState(serverElapsedMs);
   const [completed, setCompleted] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [streak, setStreak] = useState(0);
+  const [wordBurst, setWordBurst] = useState(null);
 
   const baseElapsedRef = useRef(serverElapsedMs);
   const draggingRef = useRef(false);
@@ -62,11 +66,13 @@ export function WordSearchBoard({
   const currentCellsRef = useRef([]);
   const hintTimerRef = useRef(0);
   const missTimerRef = useRef(0);
+  const burstTimerRef = useRef(0);
   const completedFiredRef = useRef(false);
 
   useEffect(() => {
     window.clearTimeout(hintTimerRef.current);
     window.clearTimeout(missTimerRef.current);
+    window.clearTimeout(burstTimerRef.current);
     draggingRef.current = false;
     startCellRef.current = null;
     currentCellsRef.current = [];
@@ -78,6 +84,8 @@ export function WordSearchBoard({
     setHintInfo(null);
     setSelectionStart(null);
     setSelectionCells([]);
+    setStreak(0);
+    setWordBurst(null);
     setStartedAt(null);
     setElapsedMs(initialElapsed);
     setCompleted(words.length > 0 && serverFoundWords.length >= words.length);
@@ -105,6 +113,7 @@ export function WordSearchBoard({
   useEffect(() => () => {
     window.clearTimeout(hintTimerRef.current);
     window.clearTimeout(missTimerRef.current);
+    window.clearTimeout(burstTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -157,6 +166,7 @@ export function WordSearchBoard({
 
       if (!matchedPlacement) {
         if (cells.length >= 3) {
+          setStreak(0);
           playMismatchSound(muted);
           setMissShake(true);
           window.clearTimeout(missTimerRef.current);
@@ -172,16 +182,46 @@ export function WordSearchBoard({
       setElapsedMs(currentElapsed);
 
       const nextFound = [...foundWords, matchedPlacement.word];
+      const nextStreak = streak + 1;
       setFoundWords(nextFound);
+      setStreak(nextStreak);
       setHintInfo(null);
 
+      // Ola luminosa secuencial y chispas centradas en la palabra descubierta
+      const cellOrder = new Map();
+      let sumR = 0;
+      let sumC = 0;
+      matchedPlacement.cells.forEach((cell, idx) => {
+        cellOrder.set(cellKey(cell.r, cell.c), idx);
+        sumR += cell.r;
+        sumC += cell.c;
+      });
+      const nCells = Math.max(1, matchedPlacement.cells.length);
+      const centerX = Math.min(88, Math.max(12, ((sumC / nCells + 0.5) / board.size) * 100));
+      const centerY = Math.min(88, Math.max(12, ((sumR / nCells + 0.5) / board.size) * 100));
+      const didComplete = nextFound.length >= board.placements.length;
+      setWordBurst({
+        id: Date.now(),
+        word: matchedPlacement.word,
+        cellOrder,
+        centerX,
+        centerY,
+        callout: didComplete
+          ? '¡Todas encontradas!'
+          : nextStreak >= 2
+            ? `¡${matchedPlacement.word} · ×${nextStreak}!`
+            : `¡${matchedPlacement.word}!`,
+        highlight: didComplete || nextStreak >= 2,
+      });
+      window.clearTimeout(burstTimerRef.current);
+      burstTimerRef.current = window.setTimeout(() => setWordBurst(null), 980);
+
       try {
-        navigator.vibrate?.(15);
+        navigator.vibrate?.(didComplete ? [18, 35, 28] : 15);
       } catch {
         // Opcional.
       }
 
-      const didComplete = nextFound.length >= board.placements.length;
       if (didComplete) {
         setCompleted(true);
         playWinSound(muted);
@@ -204,7 +244,7 @@ export function WordSearchBoard({
         elapsedMs: currentElapsed,
       });
     },
-    [board.grid, board.placements, foundSet, foundWords, hintsUsed, muted, onComplete, onWordFound, startedAt],
+    [board.grid, board.placements, board.size, foundSet, foundWords, hintsUsed, muted, onComplete, onWordFound, startedAt, streak],
   );
 
   const startDragAt = useCallback(
@@ -222,18 +262,24 @@ export function WordSearchBoard({
     [completed, locked, muted, startedAt],
   );
 
-  const updateDragFromPoint = useCallback((clientX, clientY) => {
-    if (!draggingRef.current || !startCellRef.current) return;
-    const el = document.elementFromPoint(clientX, clientY);
-    const cellEl = el?.closest?.('[data-ws-row][data-ws-col]');
-    if (!cellEl) return;
-    const r = Number(cellEl.getAttribute('data-ws-row'));
-    const c = Number(cellEl.getAttribute('data-ws-col'));
-    if (!Number.isInteger(r) || !Number.isInteger(c)) return;
-    const line = computeSelectionLine(startCellRef.current, { r, c });
-    currentCellsRef.current = line;
-    setSelectionCells(line);
-  }, []);
+  const updateDragFromPoint = useCallback(
+    (clientX, clientY) => {
+      if (!draggingRef.current || !startCellRef.current) return;
+      const el = document.elementFromPoint(clientX, clientY);
+      const cellEl = el?.closest?.('[data-ws-row][data-ws-col]');
+      if (!cellEl) return;
+      const r = Number(cellEl.getAttribute('data-ws-row'));
+      const c = Number(cellEl.getAttribute('data-ws-col'));
+      if (!Number.isInteger(r) || !Number.isInteger(c)) return;
+      const line = computeSelectionLine(startCellRef.current, { r, c });
+      if (line.length !== currentCellsRef.current.length) {
+        playSelectSound(muted);
+      }
+      currentCellsRef.current = line;
+      setSelectionCells(line);
+    },
+    [muted],
+  );
 
   const endDrag = useCallback(() => {
     if (!draggingRef.current) return;
@@ -312,7 +358,7 @@ export function WordSearchBoard({
           <div className="flex flex-wrap items-center gap-3.5 sm:gap-5">
             <div>
               <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-cream-400">Palabras</p>
-              <p className="font-display text-xl font-semibold leading-none text-gold-200 tabular-nums sm:text-2xl">
+              <p className="font-sans text-lg font-extrabold leading-none text-gold-200 tabular-nums sm:text-xl">
                 {foundWords.length}/{board.placements.length}
               </p>
             </div>
@@ -320,18 +366,23 @@ export function WordSearchBoard({
               <Timer size={14} className="text-gold-400" aria-hidden="true" />
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-cream-400">Tiempo</p>
-                <p className="font-display text-xl font-semibold leading-none text-cream-50 tabular-nums sm:text-2xl">
+                <p className="font-sans text-lg font-extrabold leading-none text-cream-50 tabular-nums sm:text-xl">
                   {formatTimer(elapsedMs)}
                 </p>
               </div>
             </div>
             {previewWord.length > 0 ? (
-              <span className="rounded-full border border-gold-300/60 bg-gold-500/20 px-3 py-1 font-mono text-xs font-bold tracking-[0.18em] text-gold-100">
+              <span className="animate-ws-select rounded-full border border-gold-300/60 bg-gold-500/20 px-3 py-1 font-mono text-xs font-bold tracking-[0.18em] text-gold-100">
                 {previewWord}
               </span>
             ) : hintInfo ? (
               <span className="rounded-full border border-gold-300/50 bg-gold-500/15 px-3 py-1 text-[11px] font-semibold text-gold-200">
                 Pista: <strong>{hintInfo.word}</strong> ({hintInfo.dirName})
+              </span>
+            ) : streak >= 2 ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-gold-300/45 bg-gold-500/20 px-2.5 py-1 text-[11px] font-bold text-gold-200">
+                <Flame size={12} aria-hidden="true" />
+                Racha ×{streak}
               </span>
             ) : null}
           </div>
@@ -412,7 +463,7 @@ export function WordSearchBoard({
       <div className="thin-scrollbar relative z-10 mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col items-center gap-3 overflow-y-auto px-3 pb-4 pt-1 sm:px-5 lg:flex-row lg:items-start lg:justify-center lg:gap-6">
         {/* Cuadrícula enmarcada */}
         <div
-          className={`gold-frame w-full max-w-[min(94vw,540px)] shrink-0 ${missShake ? 'board-miss-shake' : ''}`}
+          className={`gold-frame relative w-full max-w-[min(94vw,540px)] shrink-0 ${missShake ? 'board-miss-shake' : ''}`}
           onPointerMove={(e) => {
             if (draggingRef.current) {
               e.preventDefault();
@@ -422,6 +473,18 @@ export function WordSearchBoard({
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
         >
+          {wordBurst ? (
+            <span key={wordBurst.id} className="pointer-events-none">
+              <SparkleBurst xPct={wordBurst.centerX} yPct={wordBurst.centerY} />
+              <FloatingCallout
+                text={wordBurst.callout}
+                xPct={wordBurst.centerX}
+                yPct={Math.max(12, wordBurst.centerY - 8)}
+                highlight={wordBurst.highlight}
+              />
+            </span>
+          ) : null}
+
           <div
             role="grid"
             aria-label={`Sopa de letras ${board.size} por ${board.size}`}
@@ -434,6 +497,8 @@ export function WordSearchBoard({
                 const isSelected = selectedSet.has(key);
                 const foundColor = foundCellStyles.get(key);
                 const isHint = hintInfo?.key === key;
+                const waveIndex = wordBurst?.cellOrder?.get(key);
+                const isWaveHit = waveIndex !== undefined;
 
                 const style = isSelected
                   ? {
@@ -446,6 +511,7 @@ export function WordSearchBoard({
                         backgroundColor: foundColor.bg,
                         borderColor: foundColor.border,
                         color: foundColor.text,
+                        ...(isWaveHit ? { '--cell-delay': `${waveIndex * 42}ms` } : {}),
                       }
                     : undefined;
 
@@ -464,7 +530,7 @@ export function WordSearchBoard({
                     onKeyDown={(e) => handleCellKeyDown(e, r, c)}
                     style={style}
                     className={`flex items-center justify-center rounded-[5px] border border-cream-50/10 bg-ink-900/80 font-bold uppercase leading-none text-cream-100 transition-all duration-150 focus-visible:outline-2 focus-visible:outline-gold-300 ${fontSizeClass} ${
-                      isSelected ? 'scale-105 shadow-[0_0_12px_rgba(240,216,158,0.45)]' : ''
+                      isSelected ? 'animate-ws-select scale-105 shadow-[0_0_14px_rgba(240,216,158,0.55)]' : ''
                     } ${foundColor ? 'animate-ws-found' : ''} ${
                       isHint ? 'animate-pulse !border-gold-200 !bg-gold-400/50 !text-ink-950 ring-2 ring-gold-200' : ''
                     }`}
@@ -494,6 +560,7 @@ export function WordSearchBoard({
           <ul className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-1.5">
             {board.placements.map((placement) => {
               const isFound = foundSet.has(placement.word);
+              const isJustHit = wordBurst?.word === placement.word;
               const color = HIGHLIGHT_COLORS[placement.colorIndex % HIGHLIGHT_COLORS.length];
               return (
                 <li
@@ -502,7 +569,7 @@ export function WordSearchBoard({
                     isFound
                       ? 'border-gold-400/35 bg-ink-950/60 text-cream-400 line-through'
                       : 'border-cream-50/10 bg-ink-950/45 text-cream-100'
-                  }`}
+                  } ${isJustHit ? 'animate-ws-word-hit' : ''}`}
                 >
                   <span className="flex items-center gap-2">
                     <span

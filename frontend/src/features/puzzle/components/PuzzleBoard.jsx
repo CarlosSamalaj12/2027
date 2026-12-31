@@ -580,7 +580,7 @@ export function PuzzleBoard({
         willSnap: Boolean(initial?.willSnap),
       });
     },
-    [boardSvgH, boardSvgW, calculatePoint, pieceGeometry, rows],
+    [boardSvgH, boardSvgW, calculatePoint, muted, pieceGeometry, rows],
   );
 
   const handlePointerDown = useCallback(
@@ -703,7 +703,7 @@ export function PuzzleBoard({
 
       commitSnap(current.pieceIndex);
     },
-    [calculatePoint, commitSnap, triggerMissFeedback],
+    [calculatePoint, commitSnap, muted, triggerMissFeedback],
   );
 
   const handlePointerUp = useCallback((event) => finishDrag(event, false), [finishDrag]);

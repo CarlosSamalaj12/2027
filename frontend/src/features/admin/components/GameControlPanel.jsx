@@ -24,7 +24,7 @@ function StatCard({ icon: Icon, label, value, sub = null, accent = 'text-gold-30
         <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-cream-400">{label}</p>
         <Icon size={16} className={accent} aria-hidden="true" />
       </div>
-      <p className="mt-2 font-display text-[2rem] font-semibold leading-none text-cream-50">{value}</p>
+      <p className="mt-2 font-sans text-[1.85rem] font-extrabold leading-none text-cream-50 tabular-nums">{value}</p>
       {sub ? <p className="mt-1 text-[11px] text-cream-400">{sub}</p> : null}
     </div>
   );

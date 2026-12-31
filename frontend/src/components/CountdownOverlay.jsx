@@ -31,8 +31,8 @@ export function CountdownOverlay({ open, secondsLeft, targetPuzzles = 0, variant
         }`}
       >
         <span
-          className={`font-display font-semibold leading-none text-gold-gradient tabular-nums ${
-            isTv ? 'text-[22vmin]' : 'text-[7.5rem] sm:text-[9rem]'
+          className={`font-sans font-extrabold leading-none text-gold-gradient tabular-nums ${
+            isTv ? 'text-[20vmin]' : 'text-[6.8rem] sm:text-[8.2rem]'
           }`}
         >
           {secondsLeft}

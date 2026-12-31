@@ -331,14 +331,14 @@ export default function PlayPage() {
                 {rank ? (
                   <div>
                     <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-cream-400">Puesto</p>
-                    <p className="font-display text-2xl font-semibold leading-none text-cream-100">
+                    <p className="font-sans text-xl font-extrabold leading-none text-cream-100 tabular-nums">
                       #{rank}
                     </p>
                   </div>
                 ) : null}
                 <div>
                   <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-cream-400">Avance</p>
-                  <p className="font-display text-2xl font-semibold leading-none text-gold-300">
+                  <p className="font-sans text-xl font-extrabold leading-none text-gold-300 tabular-nums">
                     {percent}%
                   </p>
                 </div>

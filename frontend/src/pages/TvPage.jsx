@@ -115,8 +115,8 @@ function ArtworkShowcase({ game, snapshot }) {
           <p className="text-[clamp(0.58rem,0.72vw,0.85rem)] font-bold uppercase tracking-[0.18em] text-gold-400">
             Para ganar
           </p>
-          <p className="font-display text-[clamp(1.5rem,2.3vw,2.9rem)] font-semibold leading-none text-cream-50">
-            {target} <span className="font-sans text-[0.5em] font-medium text-cream-300">obras</span>
+          <p className="font-sans text-[clamp(1.4rem,2.1vw,2.6rem)] font-extrabold leading-none text-cream-50 tabular-nums">
+            {target} <span className="font-sans text-[0.52em] font-medium text-cream-300">obras</span>
           </p>
         </div>
       </div>
@@ -371,7 +371,7 @@ export default function TvPage() {
             </button>
           </div>
           <div className="hidden text-right sm:block">
-            <p className="font-display text-[clamp(1.4rem,2.3vw,3rem)] font-semibold leading-none text-cream-50">
+            <p className="font-sans text-[clamp(1.3rem,2.1vw,2.7rem)] font-extrabold leading-none text-cream-50 tabular-nums">
               {clock.time}
             </p>
             <p className="mt-0.5 text-[clamp(0.58rem,0.75vw,0.9rem)] capitalize text-cream-400">{clock.date}</p>

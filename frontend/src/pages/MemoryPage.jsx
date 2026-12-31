@@ -289,13 +289,13 @@ export default function MemoryPage() {
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           <div className="rounded-2xl border border-gold-400/25 bg-ink-950/60 p-3">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-cream-400">Tiempo</p>
-            <p className="mt-1 font-display text-2xl font-semibold text-gold-200">
+            <p className="mt-1 font-sans text-2xl font-extrabold text-gold-200 tabular-nums">
               {formatTimer(summary?.elapsedMs ?? progress?.elapsedMs ?? 0)}
             </p>
           </div>
           <div className="rounded-2xl border border-gold-400/25 bg-ink-950/60 p-3">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-cream-400">Movimientos</p>
-            <p className="mt-1 font-display text-2xl font-semibold text-cream-50">
+            <p className="mt-1 font-sans text-2xl font-extrabold text-cream-50 tabular-nums">
               {summary?.moves ?? progress?.moves ?? 0}
             </p>
           </div>
