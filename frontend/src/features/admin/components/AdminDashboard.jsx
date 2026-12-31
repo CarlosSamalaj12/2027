@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, Brain, ExternalLink, Frame, Grid2x2, LogOut, Megaphone, SlidersHorizontal, Tv } from 'lucide-react';
+import { Activity, Brain, ExternalLink, Frame, Grid2x2, LogOut, Megaphone, QrCode, SlidersHorizontal, Tv } from 'lucide-react';
 import { BrandMark } from '../../../components/BrandMark.jsx';
 import { InlineNotice } from '../../../components/InlineNotice.jsx';
 import { BrandingPanel } from './BrandingPanel.jsx';
@@ -10,6 +10,7 @@ import { PromoPanel } from './PromoPanel.jsx';
 import { GameControlPanel } from './GameControlPanel.jsx';
 import { MemoryControlPanel } from './MemoryControlPanel.jsx';
 import { WordSearchControlPanel } from './WordSearchControlPanel.jsx';
+import { QrShareModal } from './QrShareModal.jsx';
 
 function configPayload(config, overrides = {}) {
   return {
@@ -42,6 +43,7 @@ const TABS = [
 export function AdminDashboard({ admin }) {
   const { config, puzzles, stats, leaderboard, memory, wordsearch } = admin.data;
   const [tab, setTab] = useState('general');
+  const [qrOpen, setQrOpen] = useState(false);
 
   const hasProgress = Boolean(stats?.progressPlayers > 0 || config.winner);
 
@@ -80,6 +82,14 @@ export function AdminDashboard({ admin }) {
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => setQrOpen(true)}
+                className="btn-primary !min-h-[38px] !gap-1.5 !px-3 !py-1.5 !text-xs"
+              >
+                <QrCode size={14} aria-hidden="true" />
+                <span>Código QR</span>
+              </button>
               <Link
                 to="/tv"
                 target="_blank"
@@ -237,6 +247,13 @@ export function AdminDashboard({ admin }) {
           </Link>
         </p>
       </main>
+
+      <QrShareModal
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        eventName={config.eventName}
+        eventSubtitle={config.eventSubtitle}
+      />
     </div>
   );
 }

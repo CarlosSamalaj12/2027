@@ -6,6 +6,7 @@ import { LoadingScreen } from '../components/LoadingScreen.jsx';
 import { ErrorState } from '../components/ErrorState.jsx';
 import { Confetti } from '../components/Confetti.jsx';
 import { CountdownOverlay } from '../components/CountdownOverlay.jsx';
+import { QrCodeBox } from '../components/QrCodeBox.jsx';
 import { useRoundCountdown } from '../hooks/useRoundCountdown.js';
 import { assetUrl } from '../services/api.js';
 import { useLeaderboard } from '../features/leaderboard/hooks/useLeaderboard.js';
@@ -473,17 +474,37 @@ export default function TvPage() {
             )}
           </div>
 
-          <div className="mt-[clamp(0.5rem,1vh,0.9rem)] flex shrink-0 items-center justify-between gap-4 border-t border-cream-50/8 pt-[clamp(0.45rem,0.9vh,0.8rem)] text-[clamp(0.62rem,0.82vw,0.95rem)] text-cream-400">
-            <span className="min-w-0 truncate">
-              {isMemory
-                ? `El primero en encontrar las ${target} parejas (${game.difficultyLabel}) gana la sala.`
-                : isWordSearch
-                  ? `El primero en hallar las ${target} palabras (${game.themeLabel} · ${game.gridSize}×${game.gridSize}) gana.`
-                  : `El primero en completar ${target} ${target === 1 ? 'obra' : 'obras'} se lleva el premio.`}
-            </span>
-            <span className="hidden shrink-0 font-medium text-cream-300 lg:inline">
-              Únete en {joinUrl}
-            </span>
+          <div className="mt-[clamp(0.5rem,1vh,0.9rem)] flex shrink-0 items-center justify-between gap-4 border-t border-cream-50/8 pt-[clamp(0.5rem,1vh,0.9rem)]">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[clamp(0.66rem,0.86vw,1.02rem)] font-semibold text-cream-200">
+                {isMemory
+                  ? `El primero en encontrar las ${target} parejas (${game.difficultyLabel}) gana la sala.`
+                  : isWordSearch
+                    ? `El primero en hallar las ${target} palabras (${game.themeLabel} · ${game.gridSize}×${game.gridSize}) gana.`
+                    : `El primero en completar ${target} ${target === 1 ? 'obra' : 'obras'} se lleva el premio.`}
+              </p>
+              {joinUrl ? (
+                <p className="mt-0.5 truncate text-[clamp(0.6rem,0.78vw,0.92rem)] text-gold-300">
+                  Escanea el QR o entra en <strong className="font-bold text-gold-200">{joinUrl.replace(/^https?:\/\//i, '')}</strong>
+                </p>
+              ) : null}
+            </div>
+            {joinUrl ? (
+              <div className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-gold-300/45 bg-ink-950/75 p-2 shadow-lg">
+                <div className="rounded-lg bg-white p-1">
+                  <QrCodeBox value={joinUrl} size={78} margin={1} />
+                </div>
+                <div className="hidden pr-1 text-left sm:block">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gold-300">
+                    Escanea
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold leading-tight text-cream-50">
+                    Regístrate
+                    <br />y juega
+                  </p>
+                </div>
+              </div>
+            ) : null}
           </div>
         </section>
 

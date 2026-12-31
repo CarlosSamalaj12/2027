@@ -12,6 +12,7 @@
     "@fontsource-variable/lora": "^6.0.2",
     "@fontsource-variable/plus-jakarta-sans": "^6.0.2",
     "lucide-react": "^1.94.0",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8"
