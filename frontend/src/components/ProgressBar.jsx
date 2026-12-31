@@ -1,4 +1,4 @@
-export function ProgressBar({ value = 0, className = '', heightClass = 'h-1.5', label }) {
+export function ProgressBar({ value = 0, className = '', heightClass = 'h-1.5', label, shimmer = true }) {
   const percent = Math.min(100, Math.max(0, Number(value) || 0));
   return (
     <div
@@ -10,8 +10,10 @@ export function ProgressBar({ value = 0, className = '', heightClass = 'h-1.5', 
       aria-label={label || 'Progreso'}
     >
       <div
-        className="h-full w-full origin-left rounded-full bg-gradient-to-r from-gold-600 via-gold-400 to-gold-200 transition-transform duration-500 ease-out"
-        style={{ transform: `scaleX(${percent / 100})` }}
+        className={`h-full rounded-full bg-gradient-to-r from-gold-600 via-gold-400 to-gold-200 transition-[width] duration-500 ease-out ${
+          shimmer && percent > 0 ? 'bar-gold-shimmer' : ''
+        }`}
+        style={{ width: `${percent}%` }}
       />
     </div>
   );

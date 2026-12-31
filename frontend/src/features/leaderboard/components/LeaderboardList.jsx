@@ -46,39 +46,49 @@ export function LeaderboardList({
 
   return (
     <ol className={`${styles.list} ${className}`}>
-      {entries.map((entry) => {
+      {entries.map((entry, idx) => {
         const isSelf = highlightPlayerId && entry.playerId === highlightPlayerId;
-        const isPodium = entry.rank <= 3;
+        const isFirst = entry.isWinner || entry.rank === 1;
+        const isSecond = !entry.isWinner && entry.rank === 2;
+        const isThird = !entry.isWinner && entry.rank === 3;
+
+        const rowTone = isSelf
+          ? 'border-gold-400/50 bg-gold-400/14'
+          : isFirst
+            ? 'border-gold-400/40 bg-gradient-to-r from-gold-500/14 via-gold-500/6 to-ink-950/40'
+            : isSecond
+              ? 'border-[#d6e0f5]/25 bg-ink-950/45'
+              : isThird
+                ? 'border-[#d4896a]/25 bg-ink-950/45'
+                : 'border-cream-50/6 bg-ink-950/35';
+
+        const medalTone = isFirst
+          ? 'podium-crown-pulse bg-gradient-to-br from-gold-200 via-gold-400 to-gold-600 text-ink-950'
+          : isSecond
+            ? 'border border-[#dce6fa]/60 bg-gradient-to-br from-[#e7eefc]/25 to-[#8ea4cc]/15 text-[#eef3ff]'
+            : isThird
+              ? 'border border-[#e5a87a]/60 bg-gradient-to-br from-[#f2b58b]/25 to-[#9c5a37]/20 text-[#f8ceb0]'
+              : 'border border-cream-50/12 bg-ink-900/75 text-cream-300';
+
         return (
           <li
             key={entry.playerId}
-            className={`flex items-center border transition-colors ${styles.row} ${
-              isSelf
-                ? 'border-gold-400/45 bg-gold-400/12'
-                : entry.isWinner
-                  ? 'border-gold-400/35 bg-gold-400/8'
-                  : 'border-cream-50/5 bg-ink-950/35'
-            }`}
+            style={{ '--row-delay': `${Math.min(idx, 8) * 38}ms` }}
+            className={`podium-row-enter flex items-center border transition-colors ${styles.row} ${rowTone}`}
           >
             <div
-              className={`flex shrink-0 items-center justify-center rounded-full font-bold tabular-nums ${styles.rank} ${
-                entry.isWinner
-                  ? 'bg-gradient-to-br from-gold-200 to-gold-500 text-ink-900 shadow-[0_0_18px_-4px_rgba(226,192,125,0.65)]'
-                  : isPodium
-                    ? 'border border-gold-400/40 bg-gold-500/15 text-gold-200'
-                    : 'border border-cream-50/10 bg-ink-900/70 text-cream-300'
-              }`}
+              className={`flex shrink-0 items-center justify-center rounded-full font-extrabold tabular-nums ${styles.rank} ${medalTone}`}
               aria-label={`Puesto ${entry.rank}`}
             >
-              {entry.isWinner ? (
-                <Crown size={styles.crown} strokeWidth={2.2} aria-hidden="true" />
+              {isFirst ? (
+                <Crown size={styles.crown} strokeWidth={2.3} aria-hidden="true" />
               ) : (
                 entry.rank
               )}
             </div>
 
             <div className="min-w-0 flex-1">
-              <div className="flex items-baseline justify-between gap-3">
+              <div className="flex items-baseline justify-between gap-2.5">
                 <p className={`flex min-w-0 items-center gap-1.5 font-semibold text-cream-50 ${styles.name}`}>
                   {typeof entry.online === 'boolean' ? (
                     <span
@@ -94,7 +104,7 @@ export function LeaderboardList({
                     {isSelf ? <span className="ml-1.5 font-normal text-gold-300">(tú)</span> : null}
                   </span>
                 </p>
-                <p className={`shrink-0 font-semibold tabular-nums text-cream-200 ${styles.score}`}>
+                <p className={`shrink-0 font-bold tabular-nums text-cream-200 ${styles.score}`}>
                   {entry.completedPuzzles}/{targetPuzzles} · {entry.percent}%
                 </p>
               </div>

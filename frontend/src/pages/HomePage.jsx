@@ -23,10 +23,10 @@ import { OnboardingForm } from '../features/onboarding/components/OnboardingForm
 import { request } from '../services/api.js';
 
 function statusBadge(roundStatus, hasWinner) {
-  if (hasWinner) return { label: 'Ganador definido', tone: 'border-gold-300/50 bg-gold-500/20 text-gold-100' };
-  if (roundStatus === 'playing') return { label: 'En curso', tone: 'border-success/50 bg-success/15 text-success' };
-  if (roundStatus === 'countdown') return { label: 'Iniciando…', tone: 'border-gold-300/60 bg-gold-500/25 text-gold-100' };
-  return { label: 'Sala de espera', tone: 'border-gold-400/25 bg-ink-950/70 text-gold-200' };
+  if (hasWinner) return { label: 'Ganador definido', live: false, tone: 'border-gold-300/50 bg-gold-500/20 text-gold-100' };
+  if (roundStatus === 'playing') return { label: 'En curso', live: true, tone: 'border-success/50 bg-success/15 text-success' };
+  if (roundStatus === 'countdown') return { label: 'Iniciando…', live: true, tone: 'border-gold-300/60 bg-gold-500/25 text-gold-100' };
+  return { label: 'Sala de espera', live: false, tone: 'border-gold-400/30 bg-ink-950/75 text-gold-200' };
 }
 
 /**
@@ -68,7 +68,7 @@ function GalaMuseumCrest() {
           strokeLinejoin="round"
         />
       </svg>
-      <div className="flex h-12 w-12 items-center justify-center rounded-full border border-gold-300/55 bg-gradient-to-b from-gold-400/20 to-ink-950/80 shadow-[0_0_28px_-4px_rgba(235,208,146,0.45)]">
+      <div className="gala-crest-glow flex h-12 w-12 items-center justify-center rounded-full border border-gold-300/55 bg-gradient-to-b from-gold-400/20 to-ink-950/80">
         <svg viewBox="0 0 36 28" className="h-6 w-7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
           <path d="M3 10L18 3L33 10H3Z" fill="currentColor" fillOpacity="0.18" />
           <line x1="5" y1="12.5" x2="31" y2="12.5" />
@@ -244,13 +244,15 @@ export default function HomePage() {
   const badgeWithCapacity = (base, cap) => {
     if (cap.blocked) {
       return {
-        label: `Sala llena (${cap.seatsUsed}/${cap.maxPlayers})`,
+        label: `Llena · ${cap.seatsUsed}/${cap.maxPlayers}`,
+        live: false,
         tone: 'border-danger/60 bg-danger/15 text-danger',
       };
     }
     if (cap.hasSeat && cap.maxPlayers > 0) {
       return {
-        label: `Tu lugar (${cap.seatsUsed}/${cap.maxPlayers})`,
+        label: `Tu lugar · ${cap.seatsUsed}/${cap.maxPlayers}`,
+        live: true,
         tone: 'border-success/50 bg-success/15 text-success',
       };
     }
@@ -314,21 +316,27 @@ export default function HomePage() {
     }
   };
 
+  const isLongSubtitle = eventSubtitle.length > 34;
+
   const header = (
-    <header className="relative z-20 border-b border-gold-400/25 bg-ink-950/60 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3.5 sm:px-8 sm:py-4">
-        <div className="flex min-w-0 items-center gap-3">
+    <header className="relative z-20 border-b border-gold-400/25 bg-ink-950/75 backdrop-blur-md">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-8 sm:py-3.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
           <BrandMark logoUrl={branding?.logoUrl} name={eventName} size="sm" />
-          <div className="min-w-0">
-            <p className="truncate font-display text-lg font-semibold leading-tight text-cream-50 sm:text-xl">
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-display text-base font-semibold leading-tight text-cream-50 sm:text-xl">
               {eventName}
             </p>
-            <p className="truncate text-[10px] font-bold uppercase tracking-[0.2em] text-gold-300">
-              {eventSubtitle} · Velada de Gala
+            <p className="truncate text-[10px] font-bold uppercase tracking-[0.16em] text-gold-300/90">
+              {isLongSubtitle ? 'Hotel Jardines del Lago · Velada de Gala' : `${eventSubtitle} · Velada de Gala`}
             </p>
           </div>
         </div>
-        <Link to="/tv" className="btn-secondary !min-h-[38px] !px-3.5 !py-1.5 !text-xs shrink-0" aria-label="Abrir pantalla del salón (modo TV)">
+        <Link
+          to="/tv"
+          className="btn-secondary !min-h-[38px] !px-3 !py-1.5 !text-xs shrink-0 sm:!px-3.5"
+          aria-label="Abrir pantalla del salón (modo TV)"
+        >
           <Tv size={15} aria-hidden="true" />
           <span className="hidden sm:inline">Pantalla del salón</span>
         </Link>
@@ -407,28 +415,35 @@ export default function HomePage() {
         <GalaStanchion className="pointer-events-none absolute bottom-1 left-14 hidden w-40 opacity-75 xl:block" />
         <GalaStanchion className="pointer-events-none absolute bottom-1 right-14 hidden w-40 opacity-75 xl:block" />
 
-        <div className="relative z-10 mx-auto w-full max-w-6xl px-5 pb-12 pt-5 sm:px-8 sm:pt-7 lg:pb-16">
-          {/* Encabezado curatorial de Museo de Gala */}
+        <div className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-[max(4rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 sm:pt-7 lg:pb-16">
+          {/* Encabezado curatorial de Museo de Gala (sin desbordar en pantallas pequeñas) */}
           <section className="mx-auto max-w-3xl text-center animate-rise-in">
             <GalaMuseumCrest />
             <p className="eyebrow mt-3">
-              Velada de Gala · {eventSubtitle}
+              {isLongSubtitle ? 'Velada de Gala · Hotel Jardines del Lago' : `Velada de Gala · ${eventSubtitle}`}
             </p>
-            <h1 className="mt-2 font-display text-[clamp(2.4rem,6vw,4.2rem)] font-semibold leading-[0.94] text-cream-50">
-              Salón de <span className="text-gold-gradient italic">Exhibiciones</span>
+            <h1 className="mt-1.5 font-display text-[clamp(2.15rem,7.2vw,4.1rem)] font-semibold leading-[0.98] text-cream-50">
+              Salón de <span className="gala-text-shimmer italic">Exhibiciones</span>
             </h1>
-            <p className="mx-auto mt-2.5 max-w-xl text-sm leading-relaxed text-cream-300">
-              Bienvenido a la noche interactiva del museo. Registra tu pase de invitado y compite en vivo en cualquiera de nuestras tres salas de gala.
+            {isLongSubtitle ? (
+              <p className="mx-auto mt-2 max-w-lg font-display text-base italic leading-snug text-gold-200/95 sm:text-lg">
+                {eventSubtitle}
+              </p>
+            ) : null}
+            <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-cream-300 sm:text-sm">
+              Registra tu pase de invitado y compite en vivo en cualquiera de nuestras tres salas de gala.
             </p>
           </section>
 
-          {/* Layout principal: 3 salas enmarcadas + Pase VIP de Invitado */}
-          <div className="mt-8 grid items-start gap-7 lg:grid-cols-[1.22fr_0.78fr] lg:gap-10">
-            {/* Catálogo de las 3 salas de exhibición */}
-            <section aria-label="Salas de juego del museo" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+          {/* Layout principal: 3 salas enmarcadas sin desbordamiento + Pase VIP de Invitado */}
+          <div className="mt-6 grid items-start gap-6 sm:mt-8 lg:grid-cols-[1.22fr_0.78fr] lg:gap-10">
+            {/* Catálogo de las 3 salas de exhibición (estructura Stitch sin cortes en 360-390px) */}
+            <section aria-label="Salas de juego del museo" className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-1">
               {GAMES.map((item, idx) => {
                 const Icon = item.icon;
                 const isSelected = activeChoice.key === item.key && item.available;
+                const showFooterSeats = item.cap.maxPlayers > 0 && !item.cap.hasSeat && !item.cap.blocked;
+
                 return (
                   <article
                     key={item.key}
@@ -442,8 +457,8 @@ export default function HomePage() {
                         handleSelectCard(item);
                       }
                     }}
-                    style={{ animationDelay: `${idx * 90}ms` }}
-                    className={`gala-exhibit-card game-card-interactive animate-card-enter relative overflow-hidden rounded-[22px] p-5 sm:p-6 ${
+                    style={{ animationDelay: `${idx * 95}ms` }}
+                    className={`group gala-exhibit-card game-card-interactive animate-card-enter relative min-w-0 overflow-hidden rounded-[22px] p-1.5 transition-transform active:scale-[0.985] ${
                       item.available
                         ? 'cursor-pointer hover:border-gold-300/75 hover:shadow-[0_26px_60px_-20px_rgba(74,132,235,0.48)]'
                         : 'cursor-not-allowed opacity-65'
@@ -453,77 +468,86 @@ export default function HomePage() {
                         : ''
                     }`}
                   >
-                    {/* Esquinas ornamentales de cuadro de galería */}
-                    <GalaCorner className="left-2 top-2" />
-                    <GalaCorner className="right-2 top-2" flip="scaleX(-1)" />
-                    <GalaCorner className="bottom-2 left-2" flip="scaleY(-1)" />
-                    <GalaCorner className="bottom-2 right-2" flip="scale(-1, -1)" />
+                    <div className="gala-exhibit-inner relative rounded-[16px] px-4 py-4 sm:px-5 sm:py-5">
+                      {/* Filigranas discretas despejadas del contenido */}
+                      <GalaCorner className="left-1 top-1 !h-3 !w-3 opacity-70" />
+                      <GalaCorner className="right-1 top-1 !h-3 !w-3 opacity-70" flip="scaleX(-1)" />
+                      <GalaCorner className="bottom-1 left-1 !h-3 !w-3 opacity-70" flip="scaleY(-1)" />
+                      <GalaCorner className="bottom-1 right-1 !h-3 !w-3 opacity-70" flip="scale(-1, -1)" />
 
-                    <div className="relative flex items-start justify-between gap-4">
-                      <div className="flex items-start gap-3.5">
+                      {/* Fila 1: Sala + Badge de estado (nunca compite con el título) */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="min-w-0 flex-1 truncate text-[10px] font-bold uppercase tracking-[0.16em] text-gold-300/90">
+                          {item.numeral}
+                        </p>
                         <span
-                          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border transition-transform duration-300 ${
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] tabular-nums ${item.badge.tone}`}
+                        >
+                          {item.badge.live ? (
+                            <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-75" />
+                              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-current" />
+                            </span>
+                          ) : null}
+                          {item.badge.label}
+                        </span>
+                      </div>
+
+                      {/* Fila 2: Ícono dorado + Título completo con respiro */}
+                      <div className="mt-3 flex items-center gap-3.5">
+                        <span
+                          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:scale-105 ${
                             isSelected
                               ? 'scale-105 border-gold-300/80 bg-gradient-to-br from-gold-300/30 to-gold-600/15 text-gold-100 shadow-[0_0_24px_-4px_rgba(240,216,158,0.55)]'
                               : 'border-gold-400/35 bg-ink-950/75 text-gold-300'
                           }`}
                         >
-                          <Icon size={22} aria-hidden="true" />
+                          <Icon size={21} aria-hidden="true" />
                         </span>
-                        <div className="min-w-0">
-                          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-gold-300">
-                            {item.numeral}
-                          </p>
-                          <h2 className="mt-0.5 font-display text-[1.9rem] font-semibold leading-none text-cream-50">
-                            {item.title}
-                          </h2>
+                        <h2 className="min-w-0 flex-1 truncate font-display text-[1.6rem] font-semibold leading-tight text-cream-50 sm:text-[1.85rem]">
+                          {item.title}
+                        </h2>
+                      </div>
+
+                      {/* Fila 3: Descripción concisa */}
+                      <p className="mt-3 text-xs leading-relaxed text-cream-200/90 sm:text-sm">
+                        {item.description}
+                      </p>
+
+                      {/* Fila 4: Metadatos + CTA animado */}
+                      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t border-gold-400/15 pt-3">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] font-medium text-cream-400">
+                          <span className="truncate">{item.meta}</span>
+                          {showFooterSeats ? (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gold-400/30 bg-ink-950/60 px-2 py-0.5 text-[10px] font-bold text-gold-200 tabular-nums">
+                              <Users size={11} aria-hidden="true" />
+                              {item.cap.seatsUsed}/{item.cap.maxPlayers}
+                            </span>
+                          ) : null}
                         </div>
-                      </div>
 
-                      <span
-                        className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] ${item.badge.tone}`}
-                      >
-                        {item.badge.label}
-                      </span>
-                    </div>
-
-                    <p className="relative mt-3 text-xs leading-relaxed text-cream-200/90 sm:text-sm">
-                      {item.description}
-                    </p>
-
-                    <div className="relative mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gold-400/15 pt-3">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-cream-400">
-                        <span>{item.meta}</span>
-                        {item.cap.maxPlayers > 0 ? (
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold tabular-nums ${
-                              item.cap.blocked
-                                ? 'border-danger/50 bg-danger/10 text-danger'
-                                : 'border-gold-400/30 bg-ink-950/60 text-gold-200'
-                            }`}
-                          >
-                            <Users size={11} aria-hidden="true" />
-                            {item.cap.seatsUsed}/{item.cap.maxPlayers} lugares
+                        {item.cap.blocked ? (
+                          <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-danger">
+                            <Lock size={13} aria-hidden="true" />
+                            Cupo completo
                           </span>
-                        ) : null}
+                        ) : (
+                          <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gold-200">
+                            {session
+                              ? item.cap.hasSeat
+                                ? `Volver a ${item.title}`
+                                : `Ingresar`
+                              : isSelected
+                                ? 'Seleccionada'
+                                : `Elegir`}
+                            <ArrowRight
+                              size={14}
+                              aria-hidden="true"
+                              className="transition-transform duration-200 group-hover:translate-x-1"
+                            />
+                          </span>
+                        )}
                       </div>
-                      {item.cap.blocked ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.12em] text-danger">
-                          <Lock size={13} aria-hidden="true" />
-                          Cupo completo
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.12em] text-gold-200">
-                          {session
-                            ? item.cap.hasSeat
-                              ? `Volver a ${item.title}`
-                              : `Ingresar a ${item.title}`
-                            : isSelected
-                              ? 'Sala seleccionada'
-                              : `Elegir ${item.title}`}
-                          <ArrowRight size={14} aria-hidden="true" />
-                        </span>
-                      )}
                     </div>
                   </article>
                 );
