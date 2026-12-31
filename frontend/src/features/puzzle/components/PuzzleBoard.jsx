@@ -23,20 +23,29 @@ import {
 const MAX_BOARD_WIDTH = 560;
 const UNIT_CELL = 100; // base de coordenadas SVG normalizada
 
-function computeBoardLayout(stageSize, aspect) {
-  const isMobile = stageSize.width < 640;
+function computeBoardLayout(containerSize, aspect) {
+  const safeW = containerSize.width || 390;
+  const safeH = containerSize.height || 680;
+  const isMobile = safeW < 640;
   const padX = isMobile ? 8 : 16;
-  const padY = isMobile ? 6 : 14;
-  const frameChrome = isMobile ? 28 : 52; // marco (11*2 + 3*2) en móvil vs (20*2 + 6*2) en escritorio
-  const verticalChrome = isMobile ? 54 : 104; // lámpara + placa de museo
+  const padY = isMobile ? 4 : 12;
+  const frameChrome = isMobile ? 24 : 52; // marco compacto en móvil vs amplio en escritorio
+  const verticalChrome = isMobile ? 44 : 100; // lámpara + placa de museo
+
+  // En móvil reservamos al menos ~40% de la altura para la bandeja (2-3 filas visibles de piezas)
+  // y en escritorio ~195px para la bandeja inferior.
+  const trayReserve = isMobile
+    ? Math.max(210, Math.round(safeH * 0.4))
+    : Math.min(220, Math.max(150, Math.round(safeH * 0.25)));
+  const maxStageHeight = Math.max(170, safeH - trayReserve);
 
   const availableWidth = Math.max(
     140,
-    Math.min(stageSize.width - padX * 2 - frameChrome, MAX_BOARD_WIDTH),
+    Math.min(safeW - padX * 2 - frameChrome, MAX_BOARD_WIDTH),
   );
   const availableHeight = Math.max(
-    140,
-    stageSize.height - padY * 2 - verticalChrome - frameChrome,
+    120,
+    maxStageHeight - padY * 2 - verticalChrome - frameChrome,
   );
   const safeAspect = aspect > 0 ? aspect : 1;
 
@@ -216,6 +225,7 @@ const JigsawPieceSvg = memo(function JigsawPieceSvg({
  */
 const TrayPieceButton = memo(function TrayPieceButton({
   pieceIndex,
+  enterDelayMs,
   totalPieces,
   geom,
   imageUrl,
@@ -244,13 +254,14 @@ const TrayPieceButton = memo(function TrayPieceButton({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
       onContextMenu={preventContextMenu}
-      className={`piece-tray-item relative shrink-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 ${
+      className={`piece-tray-item piece-tray-enter relative shrink-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 ${
         isDragging ? 'opacity-20' : 'opacity-100'
       } ${isSelected ? 'piece-tray-selected' : ''} ${locked ? 'cursor-not-allowed opacity-40' : ''}`}
       style={{
-        width: isMobile ? '78px' : '72px',
+        width: isMobile ? 'min(100%, 82px)' : '72px',
         aspectRatio: `${pieceAspect}`,
-        touchAction: isMobile ? 'pan-x' : 'none',
+        touchAction: isMobile ? (isSelected ? 'none' : 'pan-y') : 'none',
+        '--enter-delay': `${enterDelayMs}ms`,
       }}
     >
       <JigsawPieceSvg
@@ -261,8 +272,8 @@ const TrayPieceButton = memo(function TrayPieceButton({
         boardSvgH={boardSvgH}
         clipId={clipId}
         className="h-full w-full drop-shadow-[0_6px_10px_rgba(0,0,0,0.8)]"
-        strokeColor={isSelected ? '#fff2c2' : 'rgba(248, 233, 200, 0.6)'}
-        strokeWidth={isSelected ? 4.2 : 2.6}
+        strokeColor={isSelected ? '#fff2c2' : 'rgba(248, 233, 200, 0.62)'}
+        strokeWidth={isSelected ? 4.4 : 2.6}
       />
     </button>
   );
@@ -316,7 +327,8 @@ export function PuzzleBoard({
     [cols, rows, svgCellW, svgCellH, pieces],
   );
 
-  const stageRef = useRef(null);
+  const containerRef = useRef(null);
+  const trayRef = useRef(null);
   const boardRef = useRef(null);
   const dragRef = useRef(null);
   const pendingGestureRef = useRef(null);
@@ -325,8 +337,8 @@ export function PuzzleBoard({
   const mountedRef = useRef(true);
   const missTimerRef = useRef(0);
 
-  const stageSize = useElementSize(stageRef);
-  const layout = useMemo(() => computeBoardLayout(stageSize, aspect), [stageSize, aspect]);
+  const containerSize = useElementSize(containerRef);
+  const layout = useMemo(() => computeBoardLayout(containerSize, aspect), [containerSize, aspect]);
 
   const [optimistic, setOptimistic] = useState([]);
   const [drag, setDrag] = useState(null);
@@ -335,6 +347,9 @@ export function PuzzleBoard({
   const [missFeedback, setMissFeedback] = useState(false);
   const [snapEffects, setSnapEffects] = useState([]);
   const [artworkFlash, setArtworkFlash] = useState(false);
+  const [frameHitKey, setFrameHitKey] = useState(0);
+  const [flyingPieces, setFlyingPieces] = useState([]);
+  const [inFlightIndices, setInFlightIndices] = useState([]);
 
   const streakRef = useRef(0);
   const effectSeqRef = useRef(0);
@@ -360,6 +375,9 @@ export function PuzzleBoard({
     setMissFeedback(false);
     setSnapEffects([]);
     setArtworkFlash(false);
+    setFrameHitKey(0);
+    setFlyingPieces([]);
+    setInFlightIndices([]);
     streakRef.current = 0;
     dragRef.current = null;
     pendingGestureRef.current = null;
@@ -409,17 +427,11 @@ export function PuzzleBoard({
     }, 320);
   }, [muted]);
 
-  const commitSnap = useCallback(
-    (pieceIndex) => {
-      setSelectedPieceIndex(null);
-      setOptimistic((previous) =>
-        previous.includes(pieceIndex) ? previous : [...previous, pieceIndex],
-      );
-
+  const triggerLandingEffects = useCallback(
+    (pieceIndex, nextStreak, completesArtwork) => {
+      if (!mountedRef.current) return;
       const piece = pieces[pieceIndex];
-      const nextStreak = streakRef.current + 1;
-      streakRef.current = nextStreak;
-      const completesArtwork = placedSet.size + 1 >= pieces.length;
+      setFrameHitKey((k) => k + 1);
 
       if (completesArtwork) {
         playArtworkCompleteSound(muted);
@@ -456,6 +468,55 @@ export function PuzzleBoard({
       } catch {
         // Vibración opcional.
       }
+    },
+    [cols, muted, pieces, rows],
+  );
+
+  const commitSnap = useCallback(
+    (pieceIndex, { flyFromRect = null } = {}) => {
+      setSelectedPieceIndex(null);
+      setOptimistic((previous) =>
+        previous.includes(pieceIndex) ? previous : [...previous, pieceIndex],
+      );
+
+      const nextStreak = streakRef.current + 1;
+      streakRef.current = nextStreak;
+      const completesArtwork = placedSet.size + 1 >= pieces.length;
+
+      const boardRect = boardRef.current?.getBoundingClientRect();
+      const geom = pieceGeometry[pieceIndex];
+
+      if (flyFromRect && boardRect && geom && boardRect.width > 10) {
+        const scaleX = boardRect.width / boardSvgW;
+        const scaleY = boardRect.height / boardSvgH;
+        const targetW = geom.viewBox.width * scaleX;
+        const targetH = geom.viewBox.height * scaleY;
+        const toX = boardRect.left + geom.viewBox.x * scaleX;
+        const toY = boardRect.top + geom.viewBox.y * scaleY;
+        const fromX = flyFromRect.left;
+        const fromY = flyFromRect.top;
+        const fromScale = targetW > 0 ? Math.max(0.55, Math.min(1.35, flyFromRect.width / targetW)) : 0.85;
+        const midX = (fromX + toX) / 2;
+        const midY = Math.min(fromY, toY) - 26;
+
+        effectSeqRef.current += 1;
+        const flyId = effectSeqRef.current;
+
+        setInFlightIndices((prev) => (prev.includes(pieceIndex) ? prev : [...prev, pieceIndex]));
+        setFlyingPieces((prev) => [
+          ...prev.slice(-3),
+          { id: flyId, pieceIndex, width: targetW, height: targetH, fromX, fromY, midX, midY, toX, toY, fromScale },
+        ]);
+
+        window.setTimeout(() => {
+          if (!mountedRef.current) return;
+          setInFlightIndices((prev) => prev.filter((idx) => idx !== pieceIndex));
+          setFlyingPieces((prev) => prev.filter((item) => item.id !== flyId));
+          triggerLandingEffects(pieceIndex, nextStreak, completesArtwork);
+        }, 250);
+      } else {
+        triggerLandingEffects(pieceIndex, nextStreak, completesArtwork);
+      }
 
       Promise.resolve(onSnap?.(puzzleIndex, pieceIndex))
         .then((result) => {
@@ -469,7 +530,7 @@ export function PuzzleBoard({
           }
         });
     },
-    [cols, muted, onSnap, pieces, placedSet.size, puzzleIndex, rows],
+    [boardSvgH, boardSvgW, onSnap, pieceGeometry, pieces.length, placedSet.size, puzzleIndex, triggerLandingEffects],
   );
 
   const calculatePoint = useCallback(
@@ -641,23 +702,19 @@ export function PuzzleBoard({
         return;
       }
 
-      // En móvil con bandeja horizontal: deslizar a los lados desplaza la bandeja;
-      // arrastrar hacia arriba levanta la pieza para soltarla en el cuadro.
+      // En móvil con cuadrícula vertical: si la pieza NO estaba seleccionada, el deslizamiento
+      // recorre suavemente la bandeja; si YA estaba seleccionada, arrastrar la levanta al cuadro.
       if (dist >= 10) {
-        if (layout.isMobile && Math.abs(dx) > Math.abs(dy) * 0.95) {
-          pendingGestureRef.current = null; // Dejar que el scroll horizontal siga suave
+        if (layout.isMobile && selectedPieceIndex !== pending.pieceIndex) {
+          pendingGestureRef.current = null;
           return;
         }
-        if (dy < -8 || !layout.isMobile) {
-          pendingGestureRef.current = null;
-          event.preventDefault();
-          startActiveDrag(pending, event.clientX, event.clientY);
-        } else {
-          pendingGestureRef.current = null;
-        }
+        pendingGestureRef.current = null;
+        event.preventDefault();
+        startActiveDrag(pending, event.clientX, event.clientY);
       }
     },
-    [applyPoint, layout.isMobile, startActiveDrag],
+    [applyPoint, layout.isMobile, selectedPieceIndex, startActiveDrag],
   );
 
   const finishDrag = useCallback(
@@ -729,7 +786,9 @@ export function PuzzleBoard({
       });
 
       if (snaps) {
-        commitSnap(piece.index);
+        const trayEl = trayRef.current?.querySelector(`[data-piece-index="${piece.index}"]`);
+        const flyFromRect = trayEl ? trayEl.getBoundingClientRect() : null;
+        commitSnap(piece.index, { flyFromRect });
       } else {
         triggerMissFeedback();
       }
@@ -739,20 +798,30 @@ export function PuzzleBoard({
 
   const draggingPiece = drag ? pieces[drag.pieceIndex] : null;
   const draggingGeom = drag ? pieceGeometry[drag.pieceIndex] : null;
-  const placedSorted = useMemo(() => [...placedSet].sort((a, b) => a - b), [placedSet]);
+  const inFlightSet = useMemo(() => new Set(inFlightIndices), [inFlightIndices]);
+  const placedSorted = useMemo(
+    () => [...placedSet].filter((idx) => !inFlightSet.has(idx)).sort((a, b) => a - b),
+    [placedSet, inFlightSet],
+  );
   const romanOrder = toRomanNumeral(puzzleIndex + 1);
   const frameOuterW = layout.width + layout.frameChrome;
   const frameOuterH = layout.height + layout.frameChrome;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {/* Escena arquitectónica de sala de museo */}
-      <div
-        ref={stageRef}
-        className="museum-gallery-stage relative flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 overflow-hidden px-2 py-1.5 sm:gap-2.5 sm:px-3 sm:py-2"
-      >
-        {/* Riel dorado superior de galería */}
+    <div ref={containerRef} className="flex min-h-0 flex-1 flex-col">
+      {/* Escena arquitectónica de sala de museo: compacta arriba en móvil para dar gran altura a la bandeja */}
+      <div className="museum-gallery-stage relative flex shrink-0 flex-col items-center justify-start gap-1.5 overflow-hidden px-2 pb-1.5 pt-2 sm:min-h-0 sm:flex-1 sm:justify-center sm:gap-2.5 sm:px-3 sm:py-2">
+        {/* Riel dorado superior de galería + haz cálido de lámpara */}
         <div className="gallery-rail" aria-hidden="true" />
+        <div className="gallery-spotlight-beam" aria-hidden="true" />
+
+        {/* Partículas doradas flotantes sutiles de galería */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="museum-mote h-1.5 w-1.5" style={{ left: '12%', top: '26%', animationDelay: '0s' }} />
+          <div className="museum-mote h-1.5 w-1.5" style={{ left: '88%', top: '22%', animationDelay: '1.8s' }} />
+          <div className="museum-mote h-1 w-1" style={{ left: '24%', top: '72%', animationDelay: '3.4s' }} />
+          <div className="museum-mote h-1.5 w-1.5" style={{ left: '78%', top: '68%', animationDelay: '2.4s' }} />
+        </div>
 
         {/* Botón sutil de lupa para acercar/alejar en móvil y rompecabezas grandes */}
         <button
@@ -760,7 +829,7 @@ export function PuzzleBoard({
           onClick={() => setZoomed((prev) => !prev)}
           aria-label={zoomed ? 'Alejar cuadro' : 'Acercar cuadro'}
           aria-pressed={zoomed}
-          className="absolute right-2.5 top-2.5 z-30 inline-flex items-center gap-1 rounded-full border border-gold-400/35 bg-ink-950/80 px-2.5 py-1.5 text-[10px] font-semibold text-gold-200 shadow-lg backdrop-blur-sm transition hover:border-gold-300/65 sm:right-4 sm:top-3.5"
+          className="absolute right-2.5 top-2 z-30 inline-flex items-center gap-1 rounded-full border border-gold-400/35 bg-ink-950/85 px-2.5 py-1 text-[10px] font-semibold text-gold-200 shadow-lg backdrop-blur-sm transition hover:border-gold-300/65 sm:right-4 sm:top-3.5 sm:py-1.5"
         >
           {zoomed ? <ZoomOut size={13} aria-hidden="true" /> : <ZoomIn size={13} aria-hidden="true" />}
           <span>{zoomed ? '1×' : 'Zoom'}</span>
@@ -843,6 +912,13 @@ export function PuzzleBoard({
               height: frameOuterH,
             }}
           >
+            {frameHitKey > 0 ? (
+              <div
+                key={`frame-hit-${frameHitKey}`}
+                aria-hidden="true"
+                className="museum-frame-hit pointer-events-none absolute inset-0 z-20 rounded-[4px]"
+              />
+            ) : null}
             <FrameCorner positionClass="left-0.5 top-0.5 sm:left-1 sm:top-1" />
             <FrameCorner positionClass="right-0.5 top-0.5 sm:right-1 sm:top-1" flip="scaleX(-1)" />
             <FrameCorner positionClass="bottom-0.5 left-0.5 sm:bottom-1 sm:left-1" flip="scaleY(-1)" />
@@ -899,12 +975,13 @@ export function PuzzleBoard({
                     <path
                       d={dottedGridPath}
                       fill="none"
-                      stroke="rgba(242, 213, 146, 0.56)"
+                      stroke="rgba(242, 213, 146, 0.58)"
                       strokeWidth="1.6"
                       strokeDasharray="4 4"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       vectorEffect="non-scaling-stroke"
+                      className="puzzle-dotted-live"
                     />
 
                     {/* Borde punteado sutil del perímetro del lienzo */}
@@ -977,16 +1054,17 @@ export function PuzzleBoard({
           </div>
         </div>
 
-        {/* Placa metálica remachada compacta en móvil (1 línea) y completa en escritorio */}
+        {/* Placa metálica remachada compacta en móvil (limpia, sin truncar subtítulo) y completa en escritorio */}
         <div className="museum-plaque relative z-10 shrink-0">
           <span className="absolute left-1.5 top-1 h-1 w-1 rounded-full bg-gold-200/75" aria-hidden="true" />
           <span className="absolute right-1.5 top-1 h-1 w-1 rounded-full bg-gold-200/75" aria-hidden="true" />
           <span className="absolute bottom-1 left-1.5 h-1 w-1 rounded-full bg-gold-200/75" aria-hidden="true" />
           <span className="absolute bottom-1 right-1.5 h-1 w-1 rounded-full bg-gold-200/75" aria-hidden="true" />
-          <p className="max-w-full truncate font-display text-[13px] font-semibold leading-tight tracking-[0.03em] sm:text-[1rem]">
+          <p className="max-w-full truncate font-display text-[13px] font-semibold leading-tight tracking-[0.02em] sm:text-[1rem]">
             Obra {romanOrder} · {puzzle.title}
-            <span className="sm:hidden"> · {hotelName}</span>
-            <span className="hidden sm:inline"> · {puzzle.pieceCount} piezas</span>
+            <span className="font-sans text-[11px] font-bold text-gold-200/90 sm:text-xs">
+              {' '}· {puzzle.pieceCount} piezas
+            </span>
           </p>
           <p className="hidden max-w-full truncate text-[8.5px] font-bold uppercase tracking-[0.22em] text-gold-200/80 sm:block">
             Museo · {hotelName}
@@ -994,22 +1072,22 @@ export function PuzzleBoard({
         </div>
       </div>
 
-      {/* Bandeja inferior de terciopelo burdeos: fila horizontal grande en móvil, cuadrícula en escritorio */}
+      {/* Bandeja inferior de terciopelo: en móvil ocupa todo el alto restante con cuadrícula de 4 columnas (2-3+ filas visibles) */}
       <section
         aria-label="Bandeja de piezas"
-        className="velvet-tray relative z-10 shrink-0 border-t border-gold-500/25"
+        className="velvet-tray relative z-10 flex min-h-0 flex-1 flex-col border-t border-gold-500/30 sm:flex-none sm:shrink-0"
       >
-        <div className="mx-auto w-full max-w-5xl px-2.5 pb-[max(0.55rem,env(safe-area-inset-bottom))] pt-1.5 sm:px-3 sm:pt-2">
-          <div className="mb-1.5 flex items-center justify-between gap-2">
+        <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-3">
+          <div className="mb-1.5 flex shrink-0 items-center justify-between gap-2">
             {selectedPieceIndex !== null ? (
-              <div className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-full border border-gold-400/40 bg-gold-500/15 px-3 py-1">
-                <p className="truncate text-[11px] font-semibold text-gold-200">
-                  Toca su silueta en el cuadro (o arrástrala)
+              <div className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-full border border-gold-300/55 bg-gold-500/18 px-3 py-1 shadow-[0_0_18px_-6px_rgba(240,216,158,0.65)]">
+                <p className="truncate text-[11px] font-semibold text-gold-100">
+                  ¡Pieza lista! Toca su silueta en el cuadro
                 </p>
                 <button
                   type="button"
                   onClick={() => setSelectedPieceIndex(null)}
-                  className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-bold uppercase tracking-wider text-cream-200 hover:text-cream-50"
+                  className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-bold uppercase tracking-wider text-cream-100 hover:text-gold-200"
                 >
                   <X size={12} aria-hidden="true" />
                   Quitar
@@ -1019,27 +1097,33 @@ export function PuzzleBoard({
               <>
                 <div className="flex items-center gap-1.5">
                   <Layers size={14} className="text-gold-400" aria-hidden="true" />
-                  <h2 className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-cream-200 sm:text-[11px]">
+                  <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-cream-200">
                     Piezas
-                    <span className="ml-1.5 font-semibold tracking-normal text-gold-300">
+                    <span className="ml-1.5 font-sans font-extrabold tracking-normal text-gold-300 tabular-nums">
                       {remainingPieces.length}
                     </span>
                   </h2>
                 </div>
-                <p className="flex items-center gap-1 truncate text-[10px] font-medium text-cream-300/85">
+                <p className="flex items-center gap-1 truncate text-[10px] font-medium text-cream-300/90">
                   <Hand size={12} className="shrink-0 text-gold-300" aria-hidden="true" />
-                  <span>Toca una pieza o arrástrala arriba</span>
+                  <span className="sm:hidden">Toca una pieza y luego su lugar</span>
+                  <span className="hidden sm:inline">Toca una pieza o arrástrala arriba</span>
                 </p>
               </>
             )}
           </div>
 
           {remainingPieces.length > 0 ? (
-            <div className="thin-scrollbar piece-tray-horizontal flex flex-nowrap items-center gap-2.5 overflow-x-auto overscroll-x-contain rounded-xl border border-gold-500/15 bg-ink-950/65 px-2.5 py-2 sm:max-h-[clamp(108px,21dvh,182px)] sm:flex-wrap sm:content-start sm:overflow-x-hidden sm:overflow-y-auto sm:overscroll-contain">
-              {remainingPieces.map((piece) => (
+            <div
+              ref={trayRef}
+              className="thin-scrollbar grid min-h-0 flex-1 grid-cols-4 content-start place-items-center gap-x-2 gap-y-2.5 overflow-y-auto overscroll-y-contain touch-pan-y rounded-2xl border border-gold-500/20 bg-ink-950/70 px-2.5 pb-[max(2.25rem,env(safe-area-inset-bottom))] pt-2.5 sm:flex sm:max-h-[clamp(132px,24dvh,210px)] sm:flex-none sm:flex-wrap sm:items-center sm:justify-start sm:gap-2.5 sm:pb-2.5"
+              style={{ WebkitOverflowScrolling: 'touch' }}
+            >
+              {remainingPieces.map((piece, idx) => (
                 <TrayPieceButton
                   key={piece.index}
                   pieceIndex={piece.index}
+                  enterDelayMs={Math.min(idx, 15) * 22}
                   totalPieces={pieces.length}
                   geom={pieceGeometry[piece.index]}
                   imageUrl={imageUrl}
@@ -1058,7 +1142,7 @@ export function PuzzleBoard({
               ))}
             </div>
           ) : (
-            <div className="flex h-[68px] items-center justify-center rounded-xl border border-gold-500/20 bg-gold-500/5 text-xs font-medium text-gold-200">
+            <div className="flex h-[72px] items-center justify-center rounded-xl border border-gold-500/20 bg-gold-500/5 text-xs font-medium text-gold-200">
               {locked && placedSet.size < pieces.length
                 ? 'Tablero bloqueado'
                 : 'Todas las piezas están en su lugar'}
@@ -1066,6 +1150,43 @@ export function PuzzleBoard({
           )}
         </div>
       </section>
+
+      {/* Piezas volando en arco suave desde la bandeja hacia el cuadro */}
+      {flyingPieces.map((item) => {
+        const geom = pieceGeometry[item.pieceIndex];
+        if (!geom) return null;
+        return createPortal(
+          <div
+            key={`fly-${item.id}`}
+            aria-hidden="true"
+            className="piece-flying"
+            style={{
+              width: item.width,
+              height: item.height,
+              '--from-x': `${item.fromX}px`,
+              '--from-y': `${item.fromY}px`,
+              '--mid-x': `${item.midX}px`,
+              '--mid-y': `${item.midY}px`,
+              '--to-x': `${item.toX}px`,
+              '--to-y': `${item.toY}px`,
+              '--from-scale': item.fromScale,
+            }}
+          >
+            <JigsawPieceSvg
+              imageUrl={imageUrl}
+              path={geom.path}
+              viewBox={geom.viewBox}
+              boardSvgW={boardSvgW}
+              boardSvgH={boardSvgH}
+              clipId={`${uid}-fly-${item.id}`}
+              className="h-full w-full"
+              strokeColor="#fff2c2"
+              strokeWidth={3.2}
+            />
+          </div>,
+          document.body,
+        );
+      })}
 
       {/* Pieza jigsaw flotante bajo el dedo/puntero */}
       {drag && draggingPiece && draggingGeom
